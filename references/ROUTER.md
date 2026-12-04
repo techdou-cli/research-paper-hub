@@ -6,35 +6,33 @@ Use this module when a request could match more than one research capability or 
 
 Optimize for: correct owner, minimal context, minimal duplicate work, reproducibility, and no same-artifact competition.
 
-The unit of routing is a **step**, not an entire user turn. Composite requests become an ordered plan. Every step has:
-
-- `intent`
-- exactly one `primary_skill`
-- zero or more prerequisite/audit skills
-- expected input artifacts
-- expected output artifacts
-- blocked competitors
-- archive policy
+For composite work, identify the deliverables and any real dependencies. Assign one primary owner per artifact. For short tasks, the Agent can do the work directly without constructing a route plan. Audit and other support can share source material with the owner.
 
 ## Decision order
 
-1. Explicit user-selected skill.
-2. Requested artifact type and operation.
-3. Existing project artifacts that can satisfy prerequisites.
-4. Target venue/family.
-5. Project stage.
-6. Default owner in `config/routing.yaml`.
+1. User's requested scope, order, exclusions and explicit skill choice.
+2. Requested artifact and the inputs actually available.
+3. Target venue and project conventions, if relevant.
+4. An available local skill, project playbook or other authorized capability. See [the routing matrix](ROUTING_MATRIX.md) or [the CLI catalog](../config/routing.yaml) for defaults.
 
-Do not route by generic words such as “paper” alone when a more specific requested artifact is present.
+Keep independent steps parallelizable. If an indicated plan step is unnecessary, omit it. If a required input is missing, retrieve or request only that input.
+
+## Optional CLI
+
+`hub.py route --task "..."` returns advisory keyword hints. A missing match produces an empty plan. Interpret the request yourself, especially when it includes exceptions, refers to existing materials, or specifies an order through context. Advisory audit and playbook fields are capability hints.
+
+Use repeated `--intent` flags to look up known intents in a chosen sequence. This mode preserves that sequence without inserting inferred prerequisite steps. Supply `--project` only to consult project state or look up cached artifacts. Use `--plan-run` only when recording a run in an initialized project.
 
 ## Decomposition examples
 
-“找一篇最近的 paper，精读后做组会汇报”:
+“找一篇最近的 paper，精读后做组会汇报” can use the following owners when their playbooks are available:
 
 1. `literature_discovery` → `nature-academic-search`
 2. `paper_read` → `nature-reader`
-3. `paper_card` → `nature-paper-card`
+3. Optional `paper_card` → `nature-paper-card` if useful to the deck or requested
 4. `group_meeting_ppt` → `nature-paper2ppt`
+
+“根据已有提纲做组会汇报” goes straight to the requested deck or slide outline. “解释这篇论文表 2 的第三行” uses the original table and its context through the local `paper-reading` skill.
 
 “拿这篇 TGRS 论文的写法当模板，重构我的 Introduction”:
 
@@ -51,60 +49,13 @@ Do not route by generic words such as “paper” alone when a more specific req
 4. `experiment_design` → `ccf-experiment-designer`
 5. statistical-design support → `nature-statistics`
 
-## Owner boundaries
+## Writing and formal review
 
-### Literature
-
-- discovery / multi-source retrieval / citation lookup: `nature-academic-search`
-- optional Nature/CNS-scoped supporting citations: `nature-citation`
-- recurring feed: `nature-literature-pipeline`
-- closest-work map / gap / novelty / benchmark opportunity reasoning: `ccf-literature-searcher`
-- lawful acquisition: `nature-downloader`
-- source-grounded full reading: `nature-reader`
-- deep-reading card: `nature-paper-card`
-- reusable writing exemplar: `ccf-paper-to-exemplar`
-
-### Ideas and experiments
-
-- idea gate/reviewer: `ccf-idea-reviewer`
-- idea refinement: `ccf-idea-optimizer`
-- experiment package / baseline / ablation logic: `ccf-experiment-designer`
-- research code / baseline reproduction / training diagnosis: `ccf-research-engineer`
-- statistical design/check: `nature-statistics`
-- experiment logging: `nature-experiment-log`
-
-### Writing
-
-- CS/CCF/AAAI/CVPR/NeurIPS/ACM/IEEE/TGRS family: `ccf-paper-writer`
-- Nature family: `nature-writing`
-- exemplar/structure transfer: `ccf-paper-to-exemplar`
-- language polish: `nature-polishing` by default; `ccf-humanization` only when specifically preferred/configured
-
-Never run two primary writers on the same revision pass.
-
-### Review and integrity
-
-- venue-aware scientific manuscript review: `ccf-paper-reviewer` or `nature-reviewer`, one only
-- bibliographic fields / DOI / reference-file integrity: `nature-ref-verifier`
-- optional Data Availability & FAIR metadata check: `nature-data`
-- claim support / numeric consistency / citation-context / manuscript-result alignment: `ccf-integrity-auditor`
-
-A formal review may be followed by both audits because they inspect different failure classes.
-
-### Visuals and presentation
-
-- method/story architecture figure: `ccf-visual-composer`
-- results/statistical multi-panel figure: `nature-figure`
-- group-meeting paper deck: `nature-paper2ppt`
+See the [writing policy](WRITING_POLICY.md) for choosing a writer, reusing a reference paper as a structural exemplar, or adding a scoped polish pass. Formal reviews may need both a verification of bibliographic metadata and a separate check of scientific claims and numbers.
 
 ## Artifact-aware prerequisite insertion
 
-Before adding a prerequisite step, check the artifact registry. Reuse when:
-
-- artifact exists;
-- its source/input hash is unchanged;
-- its producing capability version/tree hash has not been invalidated by a required update;
-- the requested scope is compatible.
+Before adding a prerequisite step, check whether the supplied materials or project artifacts already satisfy it. See the [artifact model](ARTIFACT_MODEL.md) for scoped reuse and handling old records.
 
 Important reuse rules:
 
@@ -115,7 +66,7 @@ Important reuse rules:
 
 ## Ambiguity policy
 
-Do not ask a clarification question when a best-effort route is safe and reversible. Record assumptions in the route plan.
+When a reasonable assumption is safe and reversible, proceed and disclose it if it affects the result.
 
 Ask only when the ambiguity would materially change an irreversible action, required external access, or the target artifact itself.
 

@@ -35,9 +35,12 @@ def main() -> int:
     s.add_argument("--profile", type=Path)
     s.add_argument("--title")
 
-    s = sub.add_parser("route", help="build a conflict-free multi-step execution plan")
-    s.add_argument("--project", type=Path, required=True)
+    s = sub.add_parser("route", help="suggest routes or resolve selected intents")
+    s.add_argument("--project", type=Path)
     s.add_argument("--task", required=True)
+    s.add_argument("--intent", action="append", help="chosen intent, repeat in execution order")
+    s.add_argument("--source", help="paper identifier or local source file for cache lookup")
+    s.add_argument("--scope", help="exact scope of cached inputs, for example full-text or table-2")
     s.add_argument("--plan-run", action="store_true")
     s.add_argument("--format", choices=["yaml", "json"], default="yaml")
 
@@ -69,6 +72,9 @@ def main() -> int:
     s.add_argument("--type", required=True)
     s.add_argument("--producer")
     s.add_argument("--run-id")
+    s.add_argument("--input", action="append", help="upstream artifact ID, repeat as needed")
+    s.add_argument("--source", help="paper identifier or local source file")
+    s.add_argument("--scope", help="scope of this artifact, for example full-text or table-2")
 
     s = sub.add_parser("claim")
     s.add_argument("--project", type=Path, required=True)
@@ -98,14 +104,25 @@ def main() -> int:
         emit(result)
         return 0 if result["ok"] else 2
 
-    research = research_root(a.project)
-
     if a.cmd == "route":
-        plan = route_task(a.task, research)
+        if a.plan_run and a.project is None:
+            p.error("--plan-run requires an initialized --project")
+        if a.scope and not a.source:
+            p.error("--scope requires --source")
+        research = research_root(a.project, require=a.plan_run) if a.project is not None else None
+        try:
+            plan = route_task(a.task, research, intents=a.intent, source=a.source, scope=a.scope)
+        except ValueError as exc:
+            p.error(str(exc))
         if a.plan_run:
+            if not plan["steps"]:
+                p.error("no route selected; specify --intent to record a run")
             plan["planned_run"] = create_run(research, a.task, plan)["run_id"]
         emit(plan, a.format)
         return 0
+
+    research = research_root(a.project)
+
     if a.cmd == "status":
         emit(load_json(research / "state.json", {}))
         return 0
@@ -127,7 +144,11 @@ def main() -> int:
         emit(register_revision(research, a.file, a.note))
         return 0
     if a.cmd == "artifact":
-        emit(register_artifact(research, a.file, a.type, a.producer, a.run_id))
+        if a.scope and not a.source:
+            p.error("--scope requires --source")
+        emit(register_artifact(
+            research, a.file, a.type, a.producer, a.run_id, inputs=a.input, source=a.source, scope=a.scope,
+        ))
         return 0
     if a.cmd == "claim":
         emit(register_claim(research, a.text, a.status, a.id))

@@ -5,13 +5,11 @@ families:
     writer: ccf-paper-writer
     reviewer: ccf-paper-reviewer
     rebuttal: ccf-rebuttal-writer
-    writer_preflight: ccf-humanization
   nature:
     venues: [Nature, Nature Communications, Nature Machine Intelligence, Scientific Reports]
     writer: nature-writing
     reviewer: nature-reviewer
     rebuttal: nature-response
-    writer_preflight: null
 
 collision_families:
   writers: [ccf-paper-writer, nature-writing]
@@ -109,7 +107,7 @@ intents:
     outputs: [data_availability_statement]
   reference_verify:
     priority: 75
-    triggers: ["参考文献核对", "doi核对", "引用信息核对", "reference verify", "bibtex核对", "reference metadata"]
+    triggers: ["参考文献核对", "核对参考文献", "doi核对", "引用信息核对", "reference verify", "bibtex核对", "reference metadata"]
     owner: nature-ref-verifier
     outputs: [reference_audit]
   integrity_audit:
@@ -137,16 +135,17 @@ intents:
     owner: nature-paper2ppt
     requires_any: [paper_card]
     prerequisite_intent: paper_card
+    paper_pipeline_only: true
     outputs: [pptx]
   manuscript_write:
     priority: 85
-    triggers: ["写论文", "写introduction", "写method", "写abstract", "manuscript", "论文撰写", "改稿", "重写论文", "重构 introduction", "重构 method", "重构我的", "重构"]
+    triggers: ["写论文", "写introduction", "写method", "写abstract", "draft the manuscript", "write a manuscript", "revise the manuscript", "论文撰写", "改稿", "重写论文", "重构 introduction", "重构 method", "重构我的 introduction", "重构我的 method"]
     dynamic_owner: writer
     outputs: [manuscript_revision]
     blocked_family: writers
   manuscript_review:
     priority: 82
-    triggers: ["审稿", "review paper", "reviewer", "预审", "论文评审", "审一下稿"]
+    triggers: ["审稿", "review paper", "review the manuscript", "review this manuscript", "reviewer", "预审", "论文评审", "审一下稿", "审一下这版稿"]
     dynamic_owner: reviewer
     audit: [ccf-integrity-auditor, nature-ref-verifier]
     outputs: [review_report, concern_ledger]

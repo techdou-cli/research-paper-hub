@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -43,7 +44,7 @@ def test_router_and_reuse(tmp: Path):
     reader.write_text("reader", encoding="utf-8")
     register_artifact(research, reader, "reader_artifact", "nature-reader")
     plan = route_task("把这篇论文做成写作范文", research)
-    assert _intents(plan) == ["paper_exemplar"], plan
+    assert _intents(plan) == ["paper_read", "paper_exemplar"], plan
 
     set_state(research, venue="Nature Communications", writing_family="nature")
     plan = route_task("帮我写论文 Introduction", research)
@@ -111,6 +112,89 @@ def test_router_and_reuse(tmp: Path):
     assert valid["ok"], valid
 
 
+def test_route_cases(tmp: Path):
+    cases = load_yaml(ROOT / "evals" / "route-cases.yaml")["cases"]
+    for case in cases:
+        research = init_project(tmp / case["name"])
+        set_state(research, venue=case.get("venue"), writing_family=case.get("writing_family"))
+        plan = route_task(case["task"], research)
+        assert plan["mode"] == "advisory", case
+        assert _intents(plan) == case["expected_order"], (case["name"], _intents(plan))
+        assert plan["archive_after"] == (case["expected_order"][-1:] == ["project_archive"]), case
+        owners = [step["primary"]["skill"] for step in plan["steps"]]
+        if "expected_writer" in case:
+            assert owners[-1] == case["expected_writer"], case
+        if "expected_owners" in case:
+            assert owners == case["expected_owners"], case
+        assert all(not step["preflight"] for step in plan["steps"]), case
+
+
+def test_source_scoped_reuse(tmp: Path):
+    research = init_project(tmp / "project")
+    paper = tmp / "paper-a.pdf"
+    reader = tmp / "a-reader.md"
+    paper.write_bytes(b"source A")
+    reader.write_text("read A", encoding="utf-8")
+    use = register_artifact(research, reader, "reader_artifact", source=str(paper), scope="full-text")
+    task = "给论文做一张论文卡片"
+
+    plan = route_task(task, research, source=str(paper), scope="full-text")
+    assert _intents(plan) == ["paper_card"], plan
+    assert plan["reused_artifacts"] == [use], plan
+
+    other = tmp / "paper-b.pdf"
+    other.write_bytes(b"source B")
+    assert _intents(route_task(task, research, source=str(other), scope="full-text")) == ["paper_read", "paper_card"]
+    assert _intents(route_task(task, research, source=str(paper), scope="table-2")) == ["paper_read", "paper_card"]
+    assert _intents(route_task(task, research)) == ["paper_read", "paper_card"]
+
+    reader.write_text("replaced", encoding="utf-8")
+    assert _intents(route_task(task, research, source=str(paper), scope="full-text")) == ["paper_read", "paper_card"]
+    reader.write_text("read A", encoding="utf-8")
+    paper.write_bytes(b"updated A")
+    assert _intents(route_task(task, research, source=str(paper), scope="full-text")) == ["paper_read", "paper_card"]
+    paper.unlink()
+    assert _intents(route_task(task, research, source=str(paper), scope="full-text")) == ["paper_read", "paper_card"]
+
+
+def test_route_cli(tmp: Path):
+    def cli(*args: str, check: bool = True):
+        return subprocess.run(
+            [sys.executable, "-B", str(SCRIPTS / "hub.py"), *args],
+            cwd=tmp, capture_output=True, encoding="utf-8",
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"}, check=check,
+        )
+
+    uninitialized = tmp / "new"
+    result = cli("route", "--project", str(uninitialized), "--task", "只核对参考文献，不要改稿", "--format", "json")
+    assert _intents(json.loads(result.stdout)) == ["reference_verify"]
+    assert not uninitialized.exists()
+
+    result = cli("route", "--task", "先复现基线，再设计消融", "--intent", "research_engineering",
+                 "--intent", "experiment_design", "--format", "json")
+    plan = json.loads(result.stdout)
+    assert plan["mode"] == "explicit" and _intents(plan) == ["research_engineering", "experiment_design"], plan
+    result = cli("route", "--task", "已有提纲，生成组会汇报", "--intent", "group_meeting_ppt", "--format", "json")
+    assert _intents(json.loads(result.stdout)) == ["group_meeting_ppt"]
+    bad = cli("route", "--task", "问一个表格问题", "--plan-run", check=False)
+    assert bad.returncode != 0 and "--plan-run requires" in bad.stderr
+    bad = cli("route", "--task", "问一个表格问题", "--intent", "unknown", check=False)
+    assert bad.returncode != 0 and "Unknown research intent" in bad.stderr
+
+    project = tmp / "paper"
+    research = init_project(project)
+    output = project / "reader.md"
+    output.write_text("source anchors", encoding="utf-8")
+    cli("artifact", "--project", str(project), "--file", str(output), "--type", "reader_artifact",
+        "--source", "https://doi.org/10.0000/Paper-A", "--scope", "full-text", "--input", "paper-a")
+    result = cli("route", "--project", str(project), "--task", "做论文卡片", "--source", "doi:10.0000/paper-a",
+                 "--scope", "full-text", "--plan-run", "--format", "json")
+    plan = json.loads(result.stdout)
+    run = load_json(research / "runs" / f"{plan['planned_run']}.json", {})
+    assert _intents(plan) == ["paper_card"] and plan["reused_artifacts"][0]["inputs"] == ["paper-a"], plan
+    assert run["inputs"] == [plan["reused_artifacts"][0]["artifact_id"]], run
+
+
 def _git(cwd: Path, *args: str):
     return subprocess.run(["git", *args], cwd=cwd, text=True, capture_output=True, check=True)
 
@@ -172,6 +256,11 @@ def main():
     test_format()
     with tempfile.TemporaryDirectory() as td:
         test_router_and_reuse(Path(td))
+        test_route_cases(Path(td) / "routing")
+        test_source_scoped_reuse(Path(td) / "reuse")
+        cli_dir = Path(td) / "cli"
+        cli_dir.mkdir()
+        test_route_cli(cli_dir)
     with tempfile.TemporaryDirectory() as td:
         test_sync_and_rollback(Path(td))
     print("all tests passed")

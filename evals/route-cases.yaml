@@ -26,3 +26,32 @@ cases:
     writing_family: cs
     expected_order: [manuscript_write]
     expected_writer: ccf-paper-writer
+  - name: reference-check-only
+    task: "只核对参考文献，不要改稿"
+    expected_order: [reference_verify]
+  - name: source-anchored-question
+    task: "帮我看看这篇论文表2的第三行是怎么计算的，只讲这一行"
+    expected_order: []
+  - name: reproduce-before-design
+    task: "先复现基线代码，再设计消融实验"
+    expected_order: [research_engineering, experiment_design]
+  - name: outline-to-slides
+    task: "根据我整理好的组会汇报提纲生成 PPT，不用精读"
+    expected_order: [group_meeting_ppt]
+  - name: exemplar-write-and-archive
+    task: "按这篇 TGRS 论文的写法重构我的 Introduction，然后存档"
+    expected_order: [paper_read, paper_exemplar, manuscript_write, project_archive]
+  - name: no-research-route
+    task: "帮我修一下 Vue 登录页"
+    expected_order: []
+  - name: archive-before-revision
+    task: "先存档，再改稿"
+    expected_order: [project_archive, manuscript_write]
+  - name: configured-family
+    task: "帮我写论文 Method"
+    writing_family: nature
+    expected_order: [manuscript_write]
+    expected_writer: nature-writing
+  - name: manuscript-mention-only
+    task: "Explain Table 2 in this manuscript"
+    expected_order: []

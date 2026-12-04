@@ -34,4 +34,6 @@ Do not transfer:
 
 ## Writer ownership
 
-One primary writer owns one manuscript revision pass. A second writing skill may only perform an explicitly scoped post-pass (language polish, compression, humanization) and must preserve factual/technical content unless the user authorizes research changes.
+One primary writer owns one manuscript revision pass. Use `ccf-paper-writer` for CS/CCF/IEEE-family venues and `nature-writing` for Nature-family venues, or follow the project's configured family when the venue is unclear.
+
+Polish an existing draft when it serves the requested deliverable. Use an explicitly scoped post-pass for language polish, compression or humanization, and preserve factual and technical content unless the user authorizes research changes. An upstream dependency in the distribution bundle does not itself schedule a polish pass.

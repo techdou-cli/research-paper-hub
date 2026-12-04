@@ -1,20 +1,25 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from lib import (
     CONFIG_DIR,
-    artifact_types,
+    artifact_source,
     capability_version,
-    dedupe_keep_order,
     detect_venue_family,
     load_json,
     load_yaml,
     project_paths,
+    read_jsonl,
+    sha256_file,
     source_for_skill,
 )
+
+CLAUSE_BREAK = re.compile(r"[,，。；;!?！？\n]")
+NEGATION = re.compile(r"不要|不用|不需要|无需|暂不|^\s*(?:请)?别|\b(?:do not|don't|no need to|skip|without)\b")
 
 
 @dataclass
@@ -22,27 +27,33 @@ class Match:
     intent: str
     score: int
     signals: list[str]
+    position: int
 
 
-def _match_intents(task: str, routing: dict[str, Any]) -> list[Match]:
-    lower = task.lower()
+def _match_intents(text: str, routing: dict[str, Any]) -> list[Match]:
     matches: list[Match] = []
     for intent, spec in routing.get("intents", {}).items():
-        signals = [p for p in spec.get("triggers", []) if str(p).lower() in lower]
+        signals = [p for p in spec.get("triggers", []) if p.lower() in text]
         if not signals:
             continue
         priority = int(spec.get("priority", 0))
-        specificity = sum(len(str(s)) for s in signals)
-        matches.append(Match(intent, priority * 1000 + specificity, signals))
-    matches.sort(key=lambda x: x.score, reverse=True)
+        specificity = sum(map(len, signals))
+        position = min(text.index(s.lower()) for s in signals)
+        matches.append(Match(intent, priority * 1000 + specificity, signals, position))
+    matches.sort(key=lambda match: (match.position, -match.score))
     return matches
 
 
-def _default_intent(task: str) -> str:
-    lower = task.lower()
-    if any(k in lower for k in ["论文", "paper", "稿件", "manuscript"]):
-        return "manuscript_write"
-    return "literature_discovery"
+def _intent_hints(task: str, routing: dict[str, Any]) -> tuple[list[Match], set[str]]:
+    positive: list[str] = []
+    negative: list[str] = []
+    for clause in CLAUSE_BREAK.split(task.lower()):
+        parts = NEGATION.split(clause, maxsplit=1)
+        positive.append(parts[0])
+        negative.extend(parts[1:])
+    matches = _match_intents("\n".join(positive), routing)
+    excluded = {match.intent for match in _match_intents("\n".join(negative), routing)}
+    return matches, excluded
 
 
 def _owner(intent: str, spec: dict[str, Any], family: str, routing: dict[str, Any]) -> str | None:
@@ -60,25 +71,7 @@ def _blocked(owner: str | None, spec: dict[str, Any], routing: dict[str, Any]) -
     return sorted(set(blocked))
 
 
-def _needs_exemplar_before_write(task: str, matches: list[Match]) -> bool:
-    intents = {m.intent for m in matches}
-    return "paper_exemplar" in intents and "manuscript_write" in intents
-
-
-def _order_intents(intents: list[str]) -> list[str]:
-    preferred = [
-        "skill_sync",
-        "literature_discovery", "cns_citation", "paper_download", "paper_read", "paper_card", "paper_exemplar",
-        "opportunity_gap", "idea_review", "idea_optimize", "experiment_design", "research_engineering", "experiment_log",
-        "method_figure", "results_figure", "manuscript_write", "manuscript_review",
-        "integrity_audit", "reference_verify", "data_availability", "language_polish", "submission_check",
-        "response_rebuttal", "group_meeting_ppt", "project_archive", "literature_monitor",
-    ]
-    rank = {name: i for i, name in enumerate(preferred)}
-    return sorted(dedupe_keep_order(intents), key=lambda x: rank.get(x, 999))
-
-
-def _dependency_bundle(skill: str | None, caps: dict[str, Any], research: Path) -> list[dict[str, Any]]:
+def _dependency_bundle(skill: str | None, caps: dict[str, Any], research: Path | None) -> list[dict[str, Any]]:
     if not skill or skill == "research-paper-hub":
         return []
     source = source_for_skill(skill, caps)
@@ -103,52 +96,101 @@ def _dependency_bundle(skill: str | None, caps: dict[str, Any], research: Path) 
     return out
 
 
-def route_task(task: str, research: Path) -> dict[str, Any]:
+def _reusable_artifacts(
+    research: Path, source: str, scope: str | None, needed: set[str],
+) -> dict[str, dict[str, Any]]:
+    identity, source_path = artifact_source(source)
+    records = [
+        row for row in read_jsonl(project_paths(research)["artifacts"])
+        if row.get("source") == identity and row.get("scope") == scope
+        and row.get("type") in needed and row.get("artifact_id") and row.get("path")
+    ]
+    if not records:
+        return {}
+    if source_path is not None:
+        try:
+            source_hash = sha256_file(source_path)
+        except OSError:
+            return {}
+        records = [row for row in records if row.get("source_sha256") == source_hash]
+
+    reusable: dict[str, dict[str, Any]] = {}
+    for row in reversed(records):
+        artifact_type = row["type"]
+        if artifact_type in reusable:
+            continue
+        path = Path(row["path"])
+        try:
+            if path.exists() and (not row.get("sha256") or sha256_file(path) == row["sha256"]):
+                reusable[artifact_type] = row
+        except OSError:
+            # An unavailable or modified cache entry cannot meet a prerequisite.
+            continue
+    return reusable
+
+
+def route_task(
+    task: str,
+    research: Path | None = None,
+    *,
+    intents: list[str] | None = None,
+    source: str | None = None,
+    scope: str | None = None,
+) -> dict[str, Any]:
     routing = load_yaml(CONFIG_DIR / "routing.yaml")
     caps = load_yaml(CONFIG_DIR / "capabilities.yaml")
-    paths = project_paths(research)
-    state = load_json(paths["state"], {})
-    profile = load_yaml(paths["profile"])
-    family = detect_venue_family(state.get("target_venue"), profile, routing)
-    existing = artifact_types(research)
-    matches = _match_intents(task, routing)
-    if not matches:
-        matches = [Match(_default_intent(task), 0, [])]
+    paths = project_paths(research) if research is not None else {}
+    state = load_json(paths["state"], {}) if paths else {}
+    profile = load_yaml(paths["profile"]) if paths else {}
+    family = detect_venue_family(
+        state.get("target_venue"), profile, routing, configured=state.get("primary_writing_family"),
+    )
+    existing: set[str] = set()
+    matches: list[Match] = []
+    excluded: set[str] = set()
+    if intents is not None:
+        unknown = [intent for intent in intents if intent not in routing["intents"]]
+        if unknown:
+            raise ValueError(f"Unknown research intent: {', '.join(unknown)}")
+        ordered = intents
+    else:
+        matches, excluded = _intent_hints(task, routing)
+        ordered = [match.intent for match in matches if match.intent not in excluded]
+        if "group_meeting_ppt" in ordered and not any(
+            word in task.lower() for word in ("paper", "论文", "组会", "讨论班", "research")
+        ):
+            ordered.remove("group_meeting_ppt")
+        if "research_engineering" in ordered and "experiment_design" in ordered:
+            experiment = next(match for match in matches if match.intent == "experiment_design")
+            if experiment.signals == ["baseline"]:
+                ordered.remove("experiment_design")
 
-    selected = [m.intent for m in matches]
-
-    # Avoid interpreting generic PPT/presentation signals as a research-PPT intent unless the task is paper/research scoped.
-    if "group_meeting_ppt" in selected and not any(k in task.lower() for k in ["paper", "论文", "组会", "讨论班", "research"]):
-        selected.remove("group_meeting_ppt")
-
-    # Explicit exemplar + writing is a two-step bridge; preserve both.
-    if _needs_exemplar_before_write(task, matches):
-        selected = [x for x in selected if x in {"paper_exemplar", "manuscript_write", "paper_read"}]
-
-    # For a PPT request, reading/card are prerequisites and should not be duplicated merely because words like paper appear.
-    if "group_meeting_ppt" in selected:
-        selected = [x for x in selected if x not in {"manuscript_write"}]
-
-    # Pure baseline reproduction/debugging should not pull experiment_design solely from the word "baseline".
-    if "research_engineering" in selected and "experiment_design" in selected:
-        exp_match = next((m for m in matches if m.intent == "experiment_design"), None)
-        if exp_match and exp_match.signals == ["baseline"]:
-            selected.remove("experiment_design")
-
-    ordered = _order_intents(selected)
     steps: list[dict[str, Any]] = []
     inserted: set[str] = set()
+    paper_pipeline = "paper_read" in ordered or "paper_card" in ordered
+    needed = {
+        kind for intent in ordered for kind in routing["intents"][intent].get("requires_any", [])
+    }
+    if "paper_card" in needed and paper_pipeline and intents is None:
+        needed.update(routing["intents"]["paper_card"].get("requires_any", []))
+    reuse = _reusable_artifacts(research, source, scope, needed) if research and source and needed else {}
+    used: dict[str, dict[str, Any]] = {}
 
     def add_step(intent: str, reason: str | None = None) -> None:
-        if intent in inserted:
+        if intent in inserted and intents is None:
             return
         spec = routing.get("intents", {}).get(intent, {})
         prerequisite = spec.get("prerequisite_intent")
         required = set(spec.get("requires_any", []))
-        if prerequisite and required and not (required & existing):
-            add_step(prerequisite, f"Prerequisite for {intent}")
-            # Account for artifact produced by inserted prerequisite within this plan.
-            existing.update(routing.get("intents", {}).get(prerequisite, {}).get("outputs", []))
+        suggest_prerequisite = intents is None and (
+            not spec.get("paper_pipeline_only") or paper_pipeline
+        )
+        if required and not (required & existing):
+            cached = next((reuse[kind] for kind in spec["requires_any"] if kind in reuse), None)
+            if cached:
+                used[cached["artifact_id"]] = cached
+            elif suggest_prerequisite and prerequisite and prerequisite not in excluded:
+                add_step(prerequisite, f"Prerequisite for {intent}")
 
         if len(ordered) == 1 and spec.get("standalone_owner") and reason is None:
             owner = spec.get("standalone_owner")
@@ -157,14 +199,9 @@ def route_task(task: str, research: Path) -> dict[str, Any]:
             owner = _owner(intent, spec, family, routing)
             source = "internal" if owner == "research-paper-hub" else (source_for_skill(owner, caps) if owner else None)
         audit_skills = list(spec.get("audit", []))
-        preflight_skills: list[str] = []
-        if intent == "manuscript_write":
-            pf = routing.get("families", {}).get(family, {}).get("writer_preflight")
-            if pf:
-                preflight_skills.append(pf)
         bundle: list[dict[str, Any]] = []
         seen_bundle: set[tuple[str | None, str]] = set()
-        for selected_skill in [owner] + preflight_skills + audit_skills:
+        for selected_skill in [owner] + audit_skills:
             for item in _dependency_bundle(selected_skill, caps, research):
                 key = (item.get("source"), item["skill"])
                 if key not in seen_bundle:
@@ -174,10 +211,7 @@ def route_task(task: str, research: Path) -> dict[str, Any]:
             "step": len(steps) + 1,
             "intent": intent,
             "primary": {"source": source, "skill": owner},
-            "preflight": [
-                {"source": source_for_skill(s, caps), "skill": s, "capability_version": capability_version(research, s)}
-                for s in preflight_skills
-            ],
+            "preflight": [],
             "audit": [
                 {"source": source_for_skill(s, caps), "skill": s, "capability_version": capability_version(research, s)}
                 for s in audit_skills
@@ -185,7 +219,7 @@ def route_task(task: str, research: Path) -> dict[str, Any]:
             "playbook_bundle": bundle,
             "blocked_competitors": _blocked(owner, spec, routing),
             "expected_artifacts": spec.get("outputs", []),
-            "reason": reason or "Matched the requested artifact/operation and applied one-owner routing.",
+            "reason": reason or ("Explicit intent." if intents is not None else "Keyword hint; verify against the request."),
             "capability_version": capability_version(research, owner) if owner and owner != "research-paper-hub" else None,
         }
         steps.append(step)
@@ -197,14 +231,14 @@ def route_task(task: str, research: Path) -> dict[str, Any]:
 
     return {
         "task": task,
+        "mode": "explicit" if intents is not None else "advisory",
         "stage": state.get("stage", "seed"),
         "venue_family": family,
         "target_venue": state.get("target_venue"),
         "matched": [{"intent": m.intent, "signals": m.signals, "score": m.score} for m in matches],
+        "excluded_hints": sorted(excluded),
         "steps": steps,
-        "archive_after": any(s["intent"] in {
-            "paper_exemplar", "experiment_design", "manuscript_write", "manuscript_review",
-            "response_rebuttal", "submission_check"
-        } for s in steps),
+        "reused_artifacts": list(used.values()),
+        "archive_after": bool(steps and steps[-1]["intent"] == "project_archive"),
         "assumptions": [],
     }

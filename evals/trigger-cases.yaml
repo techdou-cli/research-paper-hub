@@ -7,12 +7,16 @@ positive:
   - "帮我设计 baseline、ablation，然后规划论文实验部分"
   - "审一下这版稿子，再核对引用和数字是否一致"
   - "检查 CCFA 和 nature 的科研 skills 有没有更新，但先不要应用"
+  - "这篇论文表 2 第三行怎么计算的？只回答这一行"
+  - "根据我整理好的组会提纲写三页汇报内容，不用精读"
 negative:
   - "帮我写一个 Vue 登录页面"
   - "Python list 和 tuple 有什么区别"
   - "把这句话翻译成英文"
   - "今天天气怎么样"
   - "2+2 等于多少"
+  - "帮我检查这段 Vue 代码的命名"
+  - "只润色这句中文招募文案"
 notes:
   - The description should match the positive set even if shortened.
   - It should not become a generic writing or coding skill.

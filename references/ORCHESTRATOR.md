@@ -1,6 +1,6 @@
 # Orchestrator policy
 
-Use this module for persistent or multi-step research work.
+Use this module when creating or updating durable project state, or when recording a formal milestone. Multiple steps in a one-off request can run without project setup.
 
 ## Persistent state
 
@@ -37,7 +37,7 @@ Read `config/stages.yaml` before advancing a stage. Never advance only because a
 
 ## Run lifecycle
 
-Create a run record for any meaningful persistent operation. A run records the planned step owners and the exact upstream capability versions used.
+Create a run record for meaningful persistent operations. Record the step owners, inputs, outputs and the upstream capability versions actually used when known. An advisory route can help plan the work. Update the record to reflect what was executed.
 
 Minimum fields:
 
@@ -127,7 +127,7 @@ Writers should retrieve 1–3 matching exemplars. Exemplar use transfers structu
 
 ## Snapshot policy
 
-Create snapshots at least:
+Create snapshots at relevant project milestones:
 
 - before major manuscript restructuring;
 - after experiment-plan freeze;

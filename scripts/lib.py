@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import os
 import re
 import shutil
@@ -159,7 +158,22 @@ def source_for_skill(skill: str, capabilities: dict[str, Any]) -> str | None:
     return None
 
 
-def detect_venue_family(target: str | None, profile: dict[str, Any], routing: dict[str, Any]) -> str:
+def artifact_source(source: str) -> tuple[str, Path | None]:
+    source = source.strip()
+    doi = re.fullmatch(r"(?:https?://(?:dx\.)?doi\.org/|doi:\s*)?(10\.\d{4,9}/\S+)", source, flags=re.I)
+    if doi:
+        return f"doi:{doi[1].lower()}", None
+    if "://" not in source:
+        path = Path(source).expanduser()
+        if path.is_absolute() or path.is_file():
+            path = path.resolve()
+            return os.path.normcase(str(path)), path
+    return source, None
+
+
+def detect_venue_family(
+    target: str | None, profile: dict[str, Any], routing: dict[str, Any], *, configured: str | None = None,
+) -> str:
     if target:
         lower = target.lower()
         candidates: list[tuple[int, str]] = []
@@ -174,14 +188,12 @@ def detect_venue_family(target: str | None, profile: dict[str, Any], routing: di
             candidates.sort(key=lambda item: item[0], reverse=True)
             return candidates[0][1]
     project = profile.get("project", {})
-    return project.get("primary_writing_family") or "cs"
+    return configured or project.get("primary_writing_family") or "cs"
 
 
-def artifact_types(research: Path) -> set[str]:
-    return {row.get("type") for row in read_jsonl(project_paths(research)["artifacts"]) if row.get("type")}
-
-
-def capability_version(research: Path, skill: str) -> dict[str, Any] | None:
+def capability_version(research: Path | None, skill: str) -> dict[str, Any] | None:
+    if research is None:
+        return None
     lock = load_json(project_paths(research)["lock"], {"skills": {}})
     item = lock.get("skills", {}).get(skill)
     if not item:

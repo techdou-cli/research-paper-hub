@@ -1,15 +1,15 @@
 # Research Paper Hub
 
-A single-front-door [Agent Skill](https://agentskills.io/specification) for persistent paper-research workflows. It routes requests across two upstream skill families — **CCFA-Skills** (CS/CCF venues) and **nature-skills** (Nature-family journals) — while guaranteeing that no two skills ever compete for the same artifact.
+A single-front-door [Agent Skill](https://agentskills.io/specification) for paper research. The Agent can handle a one-off question directly or draw on local skills and two project-local playbook families, **CCFA-Skills** and **nature-skills**, for complex work.
 
 Release: **2.1.0** ([changelog](CHANGELOG.md)). This release adds research-code and baseline-reproduction routing and keeps Chinese thesis and proposal workflows in their dedicated local skills.
 
 ## Why a hub
 
-Research requests are usually composite: *"find a recent paper, read it closely, then report at group meeting"* is a sequence of steps, not one intent. Running a standalone skill per step invites conflicts — two writers, two searchers, two figure skills all claiming the same output. This hub solves that with three rules:
+For composite work such as finding a recent paper and preparing a group-meeting report, the Agent chooses the steps from the requested deliverables and materials on hand.
 
-1. **One owner per step.** Each step of a routed plan has exactly one responsible upstream skill. Supporting capabilities may supply audits or prerequisites, but never produce the same primary artifact.
-2. **Progressive disclosure.** Only the owner playbook and its declared prerequisites are loaded for a given step. Routing and orchestration logic live as internal modules, not as competing top-level skills.
+1. **One primary owner per artifact.** Independent work can run in parallel. Supporting capabilities can supply evidence or audits.
+2. **On-demand guidance.** Read the routing guide for composite work and the project guide when continuing durable work. Use only the playbooks needed for the requested deliverable.
 3. **Version-locked upstreams.** Upstream skills are synchronized into your paper project as project-local playbooks under `.research/vendor/`, each pinned with commit / git tree / content SHA-256 hashes. Updates are checked freely but applied only on explicit request.
 
 ## How it works
@@ -19,9 +19,9 @@ User research task
     ↓
 research-paper-hub        ← the only implicit entry point
     ↓
-Internal Router           ← decompose task, assign one owner per step
+Agent                     ← choose steps and tools from available inputs
     ↓
-Internal Orchestrator     ← durable state, archives, evidence chains
+Optional project state    ← reuse, evidence chains, milestone archives
     ↓
 On-demand playbooks from .research/vendor/ (CCFA / Nature)
 ```
@@ -68,9 +68,13 @@ This places the selected playbooks under `/path/to/my-paper/.research/vendor/` �
 ## CLI reference
 
 ```bash
-# Route a composite task into a one-owner-per-step plan
+# Inspect advisory keyword matches for a composite task
 python scripts/hub.py route --project /path/to/my-paper \
-  --task "Find a recent paper on multimodal multilabel remote sensing, read it closely, then report at group meeting"
+  --task "Find papers on multimodal multilabel remote sensing, deep read one, then prepare slides"
+
+# Resolve the Agent's chosen order without setting up a project
+python scripts/hub.py route --task "Reproduce the baseline, then design the ablation" \
+  --intent research_engineering --intent experiment_design
 
 # Check upstream updates without applying them
 python scripts/hub.py sync --project /path/to/my-paper --check
@@ -88,13 +92,13 @@ python scripts/hub.py snapshot --project /path/to/my-paper --note "before Introd
 python scripts/hub.py validate --project /path/to/my-paper
 ```
 
-Update policy: updates are **checked** freely but never **applied** silently. Every run records the exact commit/tree hash it used, so a manuscript written last month stays reproducible.
+Supply a matching `--source` and `--scope` on `artifact` and `route` for [scoped prerequisite reuse](references/ARTIFACT_MODEL.md). Apply upstream updates only on explicit request and record the versions used by persistent runs when available.
 
 ## Writing policy
 
 Exactly one primary writer runs per manuscript pass:
 
-| Target venue | Primary writer | Polish pass |
+| Target venue | Primary writer | Optional polish pass |
 |---|---|---|
 | CCF / AAAI / CVPR / NeurIPS / ACM / IEEE / TGRS | `ccf-paper-writer` | `ccf-humanization` |
 | Nature / Nature-family journals | `nature-writing` | `nature-polishing` |
@@ -133,7 +137,7 @@ This repository does **not** vendor upstream code. Upstream skills are fetched i
 python tests/test_all.py
 ```
 
-The suite covers routing regression (composite discovery/read/PPT, exemplar→writer, venue switching, artifact reuse, update routing, archive routing) and per-skill sync behavior against a fake-Git harness.
+The suite runs the routing fixtures, source-scoped cache and CLI regressions, and per-skill sync tests against a local Git fixture. See [Agent evaluation](evals/README.md) for model-level comparison and trigger checks.
 
 ## License
 

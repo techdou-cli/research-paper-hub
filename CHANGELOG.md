@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Make the Hub a lightweight entry point and load project guidance only when durable state or a formal milestone requires it.
+- Treat text routing as advisory, respect explicit intent order, and allow route lookup without initializing a project. Remove automatic drafting preflight for language polish.
+- Match reused prerequisites to a source and scope, and check recorded fingerprints only for matching files.
+- Run route fixtures and CLI regression cases in the local test suite. Add reproducible Agent evaluation fixtures for comparing Hub variants.
+
 ## 2.1.0 — 2026-11-26
 
 - Aligned capabilities and routing with Nov 2026 upstream updates (`CCFA-Skills` v0.12.1 + 6 venue templates, `nature-skills` PR #283–#299).

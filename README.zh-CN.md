@@ -1,6 +1,6 @@
 # Research Paper Hub
 
-这是一个面向长期科研与论文写作的**单入口 Agent Skill**。它路由两个上游技能族——CCFA-Skills（CS/CCF 系期刊会议）与 nature-skills（Nature 系期刊）——并保证任何两个技能永远不会争抢同一个产物。
+这是一个面向论文研究的**单入口 Agent Skill**。单篇问答可以直接完成。复合任务由 Agent 根据已有材料选择本地技能，或使用项目内的 CCFA-Skills 和 nature-skills 手册。
 
 当前版本：**2.1.0**（[变更记录](CHANGELOG.md)）。本版新增科研编码与基线复现路由；中文学位论文和开题仍交给对应的本地技能。
 
@@ -11,16 +11,16 @@
     ↓
 research-paper-hub   ← 唯一隐式入口
     ↓
-内部 Router：任务拆解 + 每一步唯一 owner
+Agent：按任务和现有材料选择步骤与工具
     ↓
-内部 Orchestrator：状态 / 存档 / 版本 / 证据链
+按需使用项目状态：复用产物、追溯证据、归档里程碑
     ↓
 按需读取 .research/vendor 中的 CCFA / Nature playbook
 ```
 
 ## 核心特性
 
-1. **每步唯一 owner**：复合请求（如"找一篇最近的论文，精读后做组会汇报"）被拆解成有序步骤，每步恰好指派一个上游技能；辅助能力只做审计或前置产物，不产出同一种主产物。
+1. **每份产物一个主负责人**。复合请求按交付需要拆解，独立步骤可并行，辅助能力补充证据或审计。
 2. **单一入口，按需加载**：只有一个可发现的 `SKILL.md`，Router/Orchestrator 是内部模块而非顶层技能，显著降低宿主级触发竞争。
 3. **版本锁定的上游**：上游技能同步到项目 `.research/vendor/` 下作为 playbook，每个都带 commit / git tree SHA / 内容 SHA-256；更新可随时检查，但**只有明确请求才应用**，保证已写内容可复现。
 4. **持久化研究状态**：run 记录、产物、claim–evidence 链、稿件修订历史、审稿意见台账、快照都存于 `<project>/.research/`，跨会话存活。
@@ -65,10 +65,14 @@ python scripts/hub.py sync --project /path/to/my-paper --apply --recommended
 ## 常用命令
 
 ```bash
-# 路由一个复合任务
+# 查看复合任务的关键词提示
 python scripts/hub.py route \
   --project /path/to/my-paper \
   --task "找一篇最近的多模态多标签遥感论文，精读后做组会汇报"
+
+# 按 Agent 确定的顺序查找负责能力
+python scripts/hub.py route --task "先复现基线，再设计消融" \
+  --intent research_engineering --intent experiment_design
 
 # 只检查更新，不应用
 python scripts/hub.py sync --project /path/to/my-paper --check
@@ -89,9 +93,9 @@ python scripts/hub.py snapshot --project /path/to/my-paper \
 python scripts/hub.py validate --project /path/to/my-paper
 ```
 
-更新原则：默认允许检查更新，但不自动应用。论文写到一半时突然切换上游技能规则会破坏可复现性，所以每次 run 都记录实际使用的 commit/tree hash。
+登记产物和查询路由时，可以用相同的 `--source` 和 `--scope` 查询可复用材料，详见[产物模型](references/ARTIFACT_MODEL.md)。收到明确请求后再应用上游更新，持久化的运行记录填写实际使用的版本。
 
-## 论文写作链路
+## 正式稿件的参考流程
 
 ```text
 nature-academic-search
@@ -140,7 +144,7 @@ research-paper-hub/
 python tests/test_all.py
 ```
 
-覆盖路由回归（复合检索/精读/PPT、范文→写作、期刊切换、产物复用、更新路由、归档路由）与基于 fake-Git 的逐技能同步行为。
+测试覆盖路由用例、按来源复用、命令行入口和基于本地 Git 样例的技能同步。模型对照和宿主触发测试见 [Agent 评测](evals/README.md)。
 
 ## 许可证
 

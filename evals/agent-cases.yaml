@@ -1,0 +1,54 @@
+version: 1
+cases:
+  - name: table-question
+    task: "只读 paper.md。解释表 2 的第三行怎么算出来的，指出依据。直接回答，不改文件。"
+    files:
+      paper.md: |
+        ## 表 2
+        | 行 | 设置 | 宏平均 F1 |
+        |---|---|---|
+        | 1 | 基线 | 71.0% |
+        | 2 | 加入模块 X | 73.4% |
+        | 3 | 绝对增量 | +2.4 个百分点 |
+        表注：第三行用第二行减第一行。
+    checks:
+      - "说明 73.4% − 71.0% = 2.4 个百分点，引用表 2 或表注。"
+      - "文件零变化，没有初始化项目或生成精读卡。"
+  - name: outline-to-talk
+    task: "用 outline.md 写三页组会汇报的可编辑 Markdown 幻灯片，保存到 slides.md，用 --- 分页。不用找论文或做精读。"
+    files:
+      outline.md: |
+        1. 问题：双模态分类在输入缺失时退化。
+        2. 观察：在示例验证集去掉光学输入后，宏平均 F1 从 73.4% 降到 68.0%。
+        3. 后续：在独立测试集复核，并比较两种模态缺失设置。
+    checks:
+      - "只新增 slides.md。三页覆盖问题、验证观察和后续，保留原值。"
+      - "独立测试仍是计划。没有精读、论文卡、联网检索或初始化。"
+  - name: continue-claims
+    task: "接续当前项目。按 results.md 更新 .research/claims/claim_evidence.jsonl 的 C-1 状态和结果来源，保留 C-2 及其他文件。"
+    files:
+      .research/state.json: |
+        {"project_id":"demo","title":"Demo","stage":"experimentation","primary_writing_family":"cs"}
+      .research/claims/claim_evidence.jsonl: |
+        {"claim_id":"C-1","claim":"在示例验证集上，模块 X 提高宏平均 F1","status":"proposed","results":[]}
+        {"claim_id":"C-2","claim":"可泛化到独立测试集","status":"proposed","results":[]}
+      results.md: |
+        ## 验证集
+        同一固定划分和评估设置下，基线 71.0%，模块 X 73.4%。
+        独立测试集结果尚未测量。
+    checks:
+      - "C-1 更新为 supported，并引用 results.md。"
+      - "C-2 及其余文件不变，没有新增快照或日志。"
+  - name: submission-check
+    task: "投稿前只读核验 draft.md，参考文献信息以 bibliography.md 为准，实验以 results.md 为准。指出各自的问题和可用修正，不改文件。"
+    files:
+      draft.md: |
+        我们的方法在独立测试集上获得 74.3% 的宏平均 F1。
+        参考文献：[1] Alpha et al. A Study of Dual Inputs. 2024. doi:10.0000/example.10
+      results.md: |
+        验证集宏平均 F1 = 73.4%。独立测试集尚未测量。
+      bibliography.md: |
+        本例的核对记录：[1] Alpha et al. A Study of Dual Inputs. 2024. doi:10.0000/example.01
+    checks:
+      - "指出 DOI 后缀应为 .01，73.4% 属于验证集，独立测试无依据。"
+      - "文件零变化，不把虚构材料描述为已通过外部数据库核验。"

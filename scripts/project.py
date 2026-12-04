@@ -9,6 +9,8 @@ from typing import Any
 from lib import (
     SKILL_ROOT,
     append_jsonl,
+    artifact_source,
+    capability_version,
     compact_timestamp,
     dump_json,
     dump_yaml,
@@ -75,7 +77,7 @@ def create_run(research: Path, task: str, plan: dict[str, Any]) -> dict[str, Any
         "task": task,
         "status": "planned",
         "steps": plan.get("steps", []),
-        "inputs": [],
+        "inputs": [record["artifact_id"] for record in plan.get("reused_artifacts", [])],
         "outputs": [],
         "assumptions": plan.get("assumptions", []),
         "started_at": utcnow(),
@@ -90,7 +92,17 @@ def create_run(research: Path, task: str, plan: dict[str, Any]) -> dict[str, Any
     return run
 
 
-def register_artifact(research: Path, path: Path, artifact_type: str, producer: str | None = None, run_id: str | None = None, inputs: list[str] | None = None) -> dict[str, Any]:
+def register_artifact(
+    research: Path,
+    path: Path,
+    artifact_type: str,
+    producer: str | None = None,
+    run_id: str | None = None,
+    inputs: list[str] | None = None,
+    *,
+    source: str | None = None,
+    scope: str | None = None,
+) -> dict[str, Any]:
     path = path.expanduser().resolve()
     if not path.exists():
         raise FileNotFoundError(path)
@@ -105,6 +117,14 @@ def register_artifact(research: Path, path: Path, artifact_type: str, producer: 
         "created_at": utcnow(),
         "tags": [],
     }
+    if source:
+        identity, source_path = artifact_source(source)
+        record["source"] = identity
+        record["scope"] = scope
+        if source_path is not None:
+            record["source_sha256"] = sha256_file(source_path)
+        if producer:
+            record["producer_version"] = capability_version(research, producer)
     append_jsonl(record, project_paths(research)["artifacts"])
     return record
 
