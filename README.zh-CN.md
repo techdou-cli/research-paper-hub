@@ -1,5 +1,20 @@
 # Research Paper Hub
 
+<!-- techdou-show:begin -->
+
+![Research Paper Hub — 从找到论文到讲好组会](.github/readme/techdou-show.webp)
+
+把检索、精读和组会汇报拆成可衔接的步骤，为每一步安排负责的技能，并在项目内保留产物和证据。
+
+[查看遥感研究方向的配置示例](examples/remote-sensing-profile.yaml)
+
+**可以这样问**
+
+> 帮我找近三年的多模态遥感论文，挑两篇精读，整理成组会提纲，并保留结论对应的出处。
+
+<!-- techdou-show:end -->
+
+
 这是一个面向长期科研与论文写作的**单入口 Agent Skill**。它路由两个上游技能族——CCFA-Skills（CS/CCF 系期刊会议）与 nature-skills（Nature 系期刊）——并保证任何两个技能永远不会争抢同一个产物。
 
 当前版本：**2.1.0**（[变更记录](CHANGELOG.md)）。本版新增科研编码与基线复现路由；中文学位论文和开题仍交给对应的本地技能。

@@ -1,5 +1,20 @@
 # Research Paper Hub
 
+<!-- techdou-show:begin -->
+
+![Research Paper Hub README cover](.github/readme/techdou-show.webp)
+
+Assign each step of a research workflow, from searching to close reading and preparing a lab meeting, to a designated skill and keep the outputs and evidence in the project.
+
+[See an example remote-sensing profile](examples/remote-sensing-profile.yaml)
+
+**Try asking**
+
+> Find multimodal remote sensing papers from the past three years, pick two for a close read, and prepare a lab meeting outline that cites the source for each conclusion.
+
+<!-- techdou-show:end -->
+
+
 A single-front-door [Agent Skill](https://agentskills.io/specification) for persistent paper-research workflows. It routes requests across two upstream skill families — **CCFA-Skills** (CS/CCF venues) and **nature-skills** (Nature-family journals) — while guaranteeing that no two skills ever compete for the same artifact.
 
 Release: **2.1.0** ([changelog](CHANGELOG.md)). This release adds research-code and baseline-reproduction routing and keeps Chinese thesis and proposal workflows in their dedicated local skills.
