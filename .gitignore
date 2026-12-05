@@ -1,107 +1,115 @@
-# ===== 私密信息与凭证（永不入库）=====
+# README、SKILL.md、references/、examples/ 与 evals/ 随 Skill 发布。
+
+# 1. 私密信息与凭证
 .env
-*.env
 .env.*
-*.key
+*.env
+!.env.example
+!*.env.example
 *.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.secret
+*.token
+*_rsa
+id_rsa
+id_ed25519
+_htpasswd
+.npmrc
+.pypirc
+.netrc
+secrets/
+credentials*.json
+*service-account*.json
 *secret*.json
 *token*.json
 *cookies*.json
-
-# ===== 内部文档与开发状态（不进公开仓库）=====
-BUILD_REPORT.md
-QUALITY_REVIEW.md
-PACKAGE_MANIFEST.json
-
-# ===== Python 运行产物 =====
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-
-# ===== 运行时本地状态（skill 在用户项目中生成）=====
-.research/
-
-# ===== 开发工具配置目录 =====
-.vscode/
-.idea/
-.cursor/
-
-# ===== 打包产物 =====
-*.zip
-
-# ===== 系统文件 =====
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# ── 2026-10-27 统一范式补全（与 techdou 仓 .gitignore 标准对齐）──
-
-# ── 私密信息与密钥：绝不入库 ──
-*.p12
-*.pfx
+*cookie*.txt
+auth-state*.json
+.mcp.json
+mcp.json
 secrets*
 credentials*
-*.token
-_htpasswd
 
-
-# ── 开发软件配置目录：本地工具状态不上传 ──
+# 2. 本地 IDE、Agent 配置与指令
+.idea/
+.vscode/
 .claude/
 .claude.json
 .codex/
+.cursor/
 .gemini/
 .zcode/
 .pi/
 .windsurf/
+.qoder/
 .trae/
+.augment/
+.agents/
 .roo/
 .aider*
+.continue/
 continue/
+.devcontainer/
 .aws/
 .ssh/
+.obsidian/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
 
-
-# ── 内部文档与开发状态：不入版本控制，避免泄漏 ──
-# README.md / CHANGELOG.md / SKILL.md / references/ / evals/ 是仓库正式内容，保持跟踪
+# 3. 内部文档、运行状态与归档
+internal/
+private/
+dev/
+devlog/
+dev-notes/
+docs-private/
 drafts/
 notes/
-private/
-internal/
-dev/
-dev-notes/
+archive/
 .archive/
+state/
+.research/
+*-internal.md
+*-private.md
 *.draft.md
 *.local.md
 *.wip.md
-DEVLOG.md
+INTERNAL_*
+DEVLOG*.md
+NOTES.md
 TODO.md
 STATUS.md
+PLAN*.md
+*.bak
+*.bak-*
+/docs/
+BUILD_REPORT.md
+QUALITY_REVIEW.md
+PACKAGE_MANIFEST.json
 
-
-# ── Node 前端产物 ──
+# 4. 依赖、构建产物、缓存与临时文件
 node_modules/
 dist/
 build/
+out/
 .next/
 .nuxt/
 *.tsbuildinfo
-
-
-# ── 系统与临时文件 ──
-*.tmp
-*~
-
-# ── 2026-11-26 安全与内部文档防线补齐 ──
-!*.env.example
-.mcp.json
-docs/
-*-private.md
-NOTES.md
-PLAN*.md
-devlog/
-*.bak
-*.bak-*
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
 *.log
-archive/
-state/
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+*.zip

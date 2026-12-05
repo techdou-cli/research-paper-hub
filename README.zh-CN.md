@@ -1,5 +1,19 @@
 # Research Paper Hub
 
+<!-- techdou-show:begin -->
+
+![Research Paper Hub — 从找到论文到讲好组会](.github/readme/techdou-show.webp)
+
+把检索、精读和组会汇报拆成可衔接的步骤，为每一步安排负责的技能，并在项目内保留产物和证据。
+
+[查看遥感研究方向的配置示例](examples/remote-sensing-profile.yaml)
+
+**可以这样问**
+
+> 帮我找近三年的多模态遥感论文，挑两篇精读，整理成组会提纲，并保留结论对应的出处。
+
+<!-- techdou-show:end -->
+
 这是一个面向论文研究的**单入口 Agent Skill**。单篇问答可以直接完成。复合任务由 Agent 根据已有材料选择本地技能，或使用项目内的 CCFA-Skills 和 nature-skills 手册。
 
 当前版本：**2.1.0**（[变更记录](CHANGELOG.md)）。本版新增科研编码与基线复现路由；中文学位论文和开题仍交给对应的本地技能。
@@ -137,6 +151,10 @@ research-paper-hub/
 |---|---|---|---|
 | CCFA-Skills | [mikubaka88/CCFA-Skills](https://github.com/mikubaka88/CCFA-Skills) | MIT | 文献检索/监控、idea 评审、实验设计、科研编码与基线复现、写作、审稿、人性化润色、rebuttal、完整性审计、科研图、投稿检查 |
 | nature-skills | [Yuan1z0825/nature-skills](https://github.com/Yuan1z0825/nature-skills) | Apache-2.0 | 文献发现、精读、论文卡片、统计、引用核验、结果图、语言润色、写作、审稿、返修、组会 PPT，及可选的 `nature-data` / `nature-citation` |
+
+## 仓库与项目数据
+
+在 [techdou-cli/research-paper-hub](https://github.com/techdou-cli/research-paper-hub) 获取维护版本。仓库包含技能、使用说明、配置示例和测试。项目的研究记录、原始证据、凭证及本地工具配置保存在项目环境中。`.research/`、内部草稿和构建产物默认由 Git 忽略。
 
 ## 测试
 

@@ -1,5 +1,19 @@
 # Research Paper Hub
 
+<!-- techdou-show:begin -->
+
+![Research Paper Hub README cover](.github/readme/techdou-show.webp)
+
+Assign each step of a research workflow, from searching to close reading and preparing a lab meeting, to a designated skill and keep the outputs and evidence in the project.
+
+[See an example remote-sensing profile](examples/remote-sensing-profile.yaml)
+
+**Try asking**
+
+> Find multimodal remote sensing papers from the past three years, pick two for a close read, and prepare a lab meeting outline that cites the source for each conclusion.
+
+<!-- techdou-show:end -->
+
 A single-front-door [Agent Skill](https://agentskills.io/specification) for paper research. The Agent can handle a one-off question directly or draw on local skills and two project-local playbook families, **CCFA-Skills** and **nature-skills**, for complex work.
 
 Release: **2.1.0** ([changelog](CHANGELOG.md)). This release adds research-code and baseline-reproduction routing and keeps Chinese thesis and proposal workflows in their dedicated local skills.
@@ -130,6 +144,10 @@ This skill routes to two upstream skill families, synchronized into user project
 | nature-skills | [Yuan1z0825/nature-skills](https://github.com/Yuan1z0825/nature-skills) | Apache-2.0 | Literature discovery, reading, paper cards, statistics, reference verification, figures, polishing, writing, review, response, group-meeting PPT, plus optional `nature-data` & `nature-citation` |
 
 This repository does **not** vendor upstream code. Upstream skills are fetched into your project at sync time and recorded with their licenses preserved.
+
+## Repository and project data
+
+Clone the maintained release from [techdou-cli/research-paper-hub](https://github.com/techdou-cli/research-paper-hub). The repository ships the skill, reference guides, sample configuration, and tests. Keep research records, evidence files, local credentials, and tool configuration in the project environment. Git ignores `.research/`, internal drafts, and build artifacts by default.
 
 ## Testing
 
