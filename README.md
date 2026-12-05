@@ -2,161 +2,162 @@
 
 <!-- techdou-show:begin -->
 
-![Research Paper Hub README cover](.github/readme/techdou-show.webp)
+[English](README.en.md)
 
-Assign each step of a research workflow, from searching to close reading and preparing a lab meeting, to a designated skill and keep the outputs and evidence in the project.
-
-[See an example remote-sensing profile](examples/remote-sensing-profile.yaml)
-
-**Try asking**
-
-> Find multimodal remote sensing papers from the past three years, pick two for a close read, and prepare a lab meeting outline that cites the source for each conclusion.
+![Research Paper Hub 项目配图](.github/readme/techdou-show.webp)
 
 <!-- techdou-show:end -->
 
-A single-front-door [Agent Skill](https://agentskills.io/specification) for paper research. The Agent can handle a one-off question directly or draw on local skills and two project-local playbook families, **CCFA-Skills** and **nature-skills**, for complex work.
+这是一个面向论文研究的**单入口 Agent Skill**。单篇问答可以直接完成。复合任务由 Agent 根据已有材料选择本地技能，或使用项目内的 CCFA-Skills 和 nature-skills 手册。
 
-Release: **2.1.0** ([changelog](CHANGELOG.md)). This release adds research-code and baseline-reproduction routing and keeps Chinese thesis and proposal workflows in their dedicated local skills.
+当前版本：**2.1.0**（[变更记录](CHANGELOG.md)）。本版新增科研编码与基线复现路由；中文学位论文和开题仍交给对应的本地技能。
 
-## Why a hub
-
-For composite work such as finding a recent paper and preparing a group-meeting report, the Agent chooses the steps from the requested deliverables and materials on hand.
-
-1. **One primary owner per artifact.** Independent work can run in parallel. Supporting capabilities can supply evidence or audits.
-2. **On-demand guidance.** Read the routing guide for composite work and the project guide when continuing durable work. Use only the playbooks needed for the requested deliverable.
-3. **Version-locked upstreams.** Upstream skills are synchronized into your paper project as project-local playbooks under `.research/vendor/`, each pinned with commit / git tree / content SHA-256 hashes. Updates are checked freely but applied only on explicit request.
-
-## How it works
+核心设计：
 
 ```text
-User research task
+用户科研任务
     ↓
-research-paper-hub        ← the only implicit entry point
+research-paper-hub   ← 唯一隐式入口
     ↓
-Agent                     ← choose steps and tools from available inputs
+Agent：按任务和现有材料选择步骤与工具
     ↓
-Optional project state    ← reuse, evidence chains, milestone archives
+按需使用项目状态：复用产物、追溯证据、归档里程碑
     ↓
-On-demand playbooks from .research/vendor/ (CCFA / Nature)
+按需读取 .research/vendor 中的 CCFA / Nature playbook
 ```
 
-Durable research state (run records, artifacts, claim–evidence links, manuscript revision history, reviewer concern ledgers, snapshots) is stored under `<project>/.research/` and survives across sessions.
+## 核心特性
 
-## Installation
+1. **每份产物一个主负责人**。复合请求按交付需要拆解，独立步骤可并行，辅助能力补充证据或审计。
+2. **单一入口，按需加载**：只有一个可发现的 `SKILL.md`，Router/Orchestrator 是内部模块而非顶层技能，显著降低宿主级触发竞争。
+3. **版本锁定的上游**：上游技能同步到项目 `.research/vendor/` 下作为 playbook，每个都带 commit / git tree SHA / 内容 SHA-256；更新可随时检查，但**只有明确请求才应用**，保证已写内容可复现。
+4. **持久化研究状态**：run 记录、产物、claim–evidence 链、稿件修订历史、审稿意见台账、快照都存于 `<project>/.research/`，跨会话存活。
+5. **范文桥梁**：`ccf-paper-to-exemplar` 负责从参考论文提取故事结构、段落角色与论证编排（绝不抄句子），打通"读论文 → 写自己的论文"。
 
-Copy the whole folder into your Agent Skills user directory:
+## 安装
+
+将整个 `research-paper-hub/` 文件夹放到 Agent Skills 用户技能目录：
 
 ```text
 $HOME/.agents/skills/research-paper-hub/
 ```
 
-Or import it as a Skill ZIP into any product that supports the Agent Skills format.
+或者直接作为 Skill ZIP 导入支持 Agent Skills 格式的产品。
 
-Requirements:
-
-- Python 3.11+ (recommended) with [PyYAML](requirements.txt):
+依赖：
 
 ```bash
 pip install -r requirements.txt
 ```
 
-- `git` is required only for upstream skill synchronization.
+- Python 3.11+（推荐）
+- `git` 仅在上游技能同步时需要
 
-## Quick start
-
-Initialize a long-running paper project:
+## 第一次使用
 
 ```bash
 python scripts/hub.py init /path/to/my-paper \
   --profile examples/remote-sensing-profile.yaml
-```
 
-Synchronize the recommended upstream playbooks:
-
-```bash
 python scripts/hub.py sync --project /path/to/my-paper --apply --recommended
 ```
 
-This places the selected playbooks under `/path/to/my-paper/.research/vendor/` — they are **not** registered as competing top-level skills.
+这会把选定的 CCFA / Nature playbook 同步到：
 
-## CLI reference
+```text
+/path/to/my-paper/.research/vendor/
+```
+
+不会把它们注册成独立的顶层隐式技能。
+
+## 常用命令
 
 ```bash
-# Inspect advisory keyword matches for a composite task
-python scripts/hub.py route --project /path/to/my-paper \
-  --task "Find papers on multimodal multilabel remote sensing, deep read one, then prepare slides"
+# 查看复合任务的关键词提示
+python scripts/hub.py route \
+  --project /path/to/my-paper \
+  --task "找一篇最近的多模态多标签遥感论文，精读后做组会汇报"
 
-# Resolve the Agent's chosen order without setting up a project
-python scripts/hub.py route --task "Reproduce the baseline, then design the ablation" \
+# 按 Agent 确定的顺序查找负责能力
+python scripts/hub.py route --task "先复现基线，再设计消融" \
   --intent research_engineering --intent experiment_design
 
-# Check upstream updates without applying them
+# 只检查更新，不应用
 python scripts/hub.py sync --project /path/to/my-paper --check
 
-# Update a single skill (shared dependencies are pulled in automatically)
-python scripts/hub.py sync --project /path/to/my-paper --apply --skill ccf-paper-to-exemplar
+# 单独更新某个技能（会自动带上必要的 shared dependency）
+python scripts/hub.py sync --project /path/to/my-paper \
+  --apply --skill ccf-paper-to-exemplar
 
-# Roll that skill back to the previous project-local version
-python scripts/hub.py sync --project /path/to/my-paper --rollback --skill ccf-paper-to-exemplar
+# 回滚该技能到上一个项目本地版本
+python scripts/hub.py sync --project /path/to/my-paper \
+  --rollback --skill ccf-paper-to-exemplar
 
-# Snapshot project state before a major rewrite
-python scripts/hub.py snapshot --project /path/to/my-paper --note "before Introduction restructure"
+# 大改稿前创建快照
+python scripts/hub.py snapshot --project /path/to/my-paper \
+  --note "before Introduction restructure"
 
-# Validate project state integrity
+# 校验项目状态
 python scripts/hub.py validate --project /path/to/my-paper
 ```
 
-Supply a matching `--source` and `--scope` on `artifact` and `route` for [scoped prerequisite reuse](references/ARTIFACT_MODEL.md). Apply upstream updates only on explicit request and record the versions used by persistent runs when available.
+登记产物和查询路由时，可以用相同的 `--source` 和 `--scope` 查询可复用材料，详见[产物模型](references/ARTIFACT_MODEL.md)。收到明确请求后再应用上游更新，持久化的运行记录填写实际使用的版本。
 
-## Writing policy
+## 正式稿件的参考流程
 
-Exactly one primary writer runs per manuscript pass:
+```text
+nature-academic-search
+  → nature-reader
+  → ├─ nature-paper-card        学研究内容
+    └─ ccf-paper-to-exemplar   学 Story / Moves / Evidence
+                 ↓
+          venue-aware writer
+                 ↓
+        one primary reviewer
+                 ↓
+  ccf-integrity-auditor + nature-ref-verifier
+                 ↓
+          revision + snapshot
+```
 
-| Target venue | Primary writer | Optional polish pass |
-|---|---|---|
-| CCF / AAAI / CVPR / NeurIPS / ACM / IEEE / TGRS | `ccf-paper-writer` | `ccf-humanization` |
-| Nature / Nature-family journals | `nature-writing` | `nature-polishing` |
+写作主笔按目标期刊会议二选一：CCF/AAAI/CVPR/NeurIPS/ACM/IEEE/TGRS 系 → `ccf-paper-writer`；Nature 系 → `nature-writing`。润色仅在主写作 pass 之后进行。
 
-When a reference paper is supplied as a writing model, `ccf-paper-to-exemplar` bridges reading and drafting: it extracts story structure, paragraph roles, and claim–evidence choreography — never source sentences.
-
-## Directory layout
+## 目录结构
 
 ```text
 research-paper-hub/
-├── SKILL.md              # Front door: workflow rules and invocation contract
-├── agents/openai.yaml    # Host invocation metadata
-├── references/           # Router / orchestrator / artifact model / policies
-├── config/               # Capabilities, routing, stages, sync contracts
-├── scripts/              # hub.py CLI and supporting modules
-├── evals/                # Trigger and routing regression cases
-├── examples/             # Example project profile
-├── assets/               # Project profile template
-└── tests/                # Test suite
+├── SKILL.md              # 前门：工作流规则与调用契约
+├── agents/openai.yaml    # 宿主调用元数据
+├── references/           # Router / Orchestrator / 产物模型 / 策略
+├── config/               # 能力、路由、阶段、同步契约
+├── scripts/              # hub.py CLI 及支撑模块
+├── evals/                # 触发与路由回归用例
+├── examples/             # 示例项目 profile
+├── assets/               # 项目 profile 模板
+└── tests/                # 测试套件
 ```
 
-## Upstream playbooks
+## 上游技能
 
-This skill routes to two upstream skill families, synchronized into user projects on demand:
+本仓库不分发上游代码；上游技能在 sync 时按需拉取到用户项目中，并保留其原始许可证：
 
-| Family | Upstream | License | Coverage |
+| 技能族 | 上游仓库 | 许可证 | 覆盖能力 |
 |---|---|---|---|
-| CCFA-Skills | [mikubaka88/CCFA-Skills](https://github.com/mikubaka88/CCFA-Skills) | MIT | Literature search/monitor, idea review, experiment design, research engineering & baseline reproduction, writing, review, humanization, rebuttal, integrity audit, figures, submission checks |
-| nature-skills | [Yuan1z0825/nature-skills](https://github.com/Yuan1z0825/nature-skills) | Apache-2.0 | Literature discovery, reading, paper cards, statistics, reference verification, figures, polishing, writing, review, response, group-meeting PPT, plus optional `nature-data` & `nature-citation` |
+| CCFA-Skills | [mikubaka88/CCFA-Skills](https://github.com/mikubaka88/CCFA-Skills) | MIT | 文献检索/监控、idea 评审、实验设计、科研编码与基线复现、写作、审稿、人性化润色、rebuttal、完整性审计、科研图、投稿检查 |
+| nature-skills | [Yuan1z0825/nature-skills](https://github.com/Yuan1z0825/nature-skills) | Apache-2.0 | 文献发现、精读、论文卡片、统计、引用核验、结果图、语言润色、写作、审稿、返修、组会 PPT，及可选的 `nature-data` / `nature-citation` |
 
-This repository does **not** vendor upstream code. Upstream skills are fetched into your project at sync time and recorded with their licenses preserved.
+## 仓库与项目数据
 
-## Repository and project data
+在 [techdou-cli/research-paper-hub](https://github.com/techdou-cli/research-paper-hub) 获取维护版本。仓库包含技能、使用说明、配置示例和测试。项目的研究记录、原始证据、凭证及本地工具配置保存在项目环境中。`.research/`、内部草稿和构建产物默认由 Git 忽略。
 
-Clone the maintained release from [techdou-cli/research-paper-hub](https://github.com/techdou-cli/research-paper-hub). The repository ships the skill, reference guides, sample configuration, and tests. Keep research records, evidence files, local credentials, and tool configuration in the project environment. Git ignores `.research/`, internal drafts, and build artifacts by default.
-
-## Testing
+## 测试
 
 ```bash
 python tests/test_all.py
 ```
 
-The suite runs the routing fixtures, source-scoped cache and CLI regressions, and per-skill sync tests against a local Git fixture. See [Agent evaluation](evals/README.md) for model-level comparison and trigger checks.
+测试覆盖路由用例、按来源复用、命令行入口和基于本地 Git 样例的技能同步。模型对照和宿主触发测试见 [Agent 评测](evals/README.md)。
 
-## License
+## 许可证
 
-[MIT](LICENSE.txt). Upstream playbooks remain under their own licenses (see table above) and are never redistributed from this repository.
+[MIT](LICENSE.txt)。上游 playbook 保持其各自许可证（见上表），本仓库不重新分发上游代码。
